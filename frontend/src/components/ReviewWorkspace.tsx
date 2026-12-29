@@ -1,12 +1,25 @@
+import { useState } from 'react'
+import { generateInitialProjectBrief } from '../services/projectBrief'
 import type { AnalysisResponse } from '../types/analysis'
+import type { ProjectBrief, ProjectBriefSection } from '../types/projectBrief'
 import { AnalysisSummary } from './AnalysisSummary'
 import { AnalysisResults } from './AnalysisResults'
+import { EditableBrief } from './EditableBrief'
 
 type ReviewWorkspaceProps = {
   response: AnalysisResponse
 }
 
 export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
+  const [brief, setBrief] = useState(() => generateInitialProjectBrief(response))
+
+  function handleBriefChange(section: ProjectBriefSection, value: string) {
+    setBrief((currentBrief): ProjectBrief => ({
+      ...currentBrief,
+      [section]: value,
+    }))
+  }
+
   return (
     <section aria-label="Review workspace" className="mt-8 space-y-6">
       <AnalysisSummary analysisPoints={response.analysisPoints} />
@@ -43,6 +56,8 @@ export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
 
         <AnalysisResults response={response} />
       </div>
+
+      <EditableBrief brief={brief} onChange={handleBriefChange} />
     </section>
   )
 }

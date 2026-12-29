@@ -13,6 +13,7 @@ export function ClientRequestForm() {
   const [isLoading, setIsLoading] = useState(false)
   const [apiError, setApiError] = useState('')
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
+  const [analysisVersion, setAnalysisVersion] = useState(0)
 
   const trimmedRequest = request.trim()
   const isEmpty = trimmedRequest.length === 0
@@ -27,7 +28,6 @@ export function ClientRequestForm() {
     event.preventDefault()
     setHasSubmitted(true)
     setApiError('')
-    setAnalysis(null)
 
     if (isEmpty || isTooShort) {
       return
@@ -36,7 +36,12 @@ export function ClientRequestForm() {
     setIsLoading(true)
     try {
       const response = await analyseRequest(request)
+      if (!response.success) {
+        throw new Error('The analysis API could not complete the request. Please try again.')
+      }
+
       setAnalysis(response)
+      setAnalysisVersion((version) => version + 1)
     } catch (error) {
       setApiError(
         error instanceof Error
@@ -83,7 +88,6 @@ export function ClientRequestForm() {
             onChange={(event) => {
               setRequest(event.target.value)
               setApiError('')
-              setAnalysis(null)
             }}
             placeholder="Paste your client's original project request here..."
             value={request}
@@ -142,7 +146,9 @@ export function ClientRequestForm() {
         </form>
       </div>
 
-      {analysis && <ReviewWorkspace response={analysis} />}
+      {analysis && (
+        <ReviewWorkspace key={analysisVersion} response={analysis} />
+      )}
     </>
   )
 }
