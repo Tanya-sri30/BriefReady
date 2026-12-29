@@ -1,7 +1,12 @@
 import { useState } from 'react'
+import { generateClientQuestions } from '../services/clientQuestions'
+import { generateDecisionChecklist } from '../services/decisionChecklist'
 import { generateInitialProjectBrief } from '../services/projectBrief'
+import type { DecisionId, ProjectDecision } from '../types/decisionChecklist'
 import type { AnalysisResponse } from '../types/analysis'
 import type { ProjectBrief, ProjectBriefSection } from '../types/projectBrief'
+import { ClientQuestions } from './ClientQuestions'
+import { DecisionChecklist } from './DecisionChecklist'
 import { AnalysisSummary } from './AnalysisSummary'
 import { AnalysisResults } from './AnalysisResults'
 import { EditableBrief } from './EditableBrief'
@@ -12,12 +17,25 @@ type ReviewWorkspaceProps = {
 
 export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
   const [brief, setBrief] = useState(() => generateInitialProjectBrief(response))
+  const [decisions, setDecisions] = useState(() => generateDecisionChecklist(response))
+  const questions = generateClientQuestions(decisions, response)
 
   function handleBriefChange(section: ProjectBriefSection, value: string) {
     setBrief((currentBrief): ProjectBrief => ({
       ...currentBrief,
       [section]: value,
     }))
+  }
+
+  function handleResolutionChange(decisionId: DecisionId, isResolved: boolean) {
+    const resolutionStatus = isResolved ? 'resolved' : 'unresolved'
+    setDecisions((currentDecisions): ProjectDecision[] =>
+      currentDecisions.map((decision) =>
+        decision.id === decisionId
+          ? { ...decision, resolutionStatus }
+          : decision,
+      ),
+    )
   }
 
   return (
@@ -58,6 +76,13 @@ export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
       </div>
 
       <EditableBrief brief={brief} onChange={handleBriefChange} />
+
+      <DecisionChecklist
+        decisions={decisions}
+        onResolutionChange={handleResolutionChange}
+      />
+
+      <ClientQuestions questions={questions} />
     </section>
   )
 }
