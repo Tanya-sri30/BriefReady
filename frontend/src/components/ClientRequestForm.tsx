@@ -1,21 +1,42 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { analyseRequest } from '../services/analysisApi'
-import type { AnalysisResponse } from '../types/analysis'
+import { generateDecisionChecklist } from '../services/decisionChecklist'
+import { generateInitialProjectBrief } from '../services/projectBrief'
+import {
+  clearSavedWorkspace,
+  createEmptyWorkspace,
+  readSavedWorkspace,
+  saveWorkspace,
+  type WorkspaceReadResult,
+} from '../services/workspaceStorage'
+import type { DecisionId, ProjectDecision } from '../types/decisionChecklist'
+import type { ProjectBriefSection } from '../types/projectBrief'
+import type { WorkspaceSnapshot } from '../types/workspace'
 import { CharacterCount } from './CharacterCount'
 import { ReviewWorkspace } from './ReviewWorkspace'
 
 const MIN_REQUEST_LENGTH = 30
 
 export function ClientRequestForm() {
-  const [request, setRequest] = useState('')
+  const [initialRead] = useState(readSavedWorkspace)
+  const [workspace, setWorkspace] = useState<WorkspaceSnapshot>(() =>
+    initialRead.status === 'restored'
+      ? initialRead.workspace
+      : createEmptyWorkspace(),
+  )
+  const workspaceRef = useRef(workspace)
   const [hasBlurred, setHasBlurred] = useState(false)
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [apiError, setApiError] = useState('')
-  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
   const [analysisVersion, setAnalysisVersion] = useState(0)
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false)
+  const [persistenceMessage, setPersistenceMessage] = useState(
+    () => getInitialPersistenceMessage(initialRead),
+  )
+  const analysisRequestNumber = useRef(0)
 
-  const trimmedRequest = request.trim()
+  const trimmedRequest = workspace.requestInput.trim()
   const isEmpty = trimmedRequest.length === 0
   const isTooShort = !isEmpty && trimmedRequest.length < MIN_REQUEST_LENGTH
   const validationMessage = isEmpty && (hasBlurred || hasSubmitted)
@@ -23,6 +44,52 @@ export function ClientRequestForm() {
     : isTooShort && hasSubmitted
       ? `Please add a little more detail. Requests must be at least ${MIN_REQUEST_LENGTH} characters.`
       : ''
+
+  function updateWorkspace(
+    update: (current: WorkspaceSnapshot) => WorkspaceSnapshot,
+  ) {
+    const nextWorkspace = update(workspaceRef.current)
+    workspaceRef.current = nextWorkspace
+    setWorkspace(nextWorkspace)
+
+    const result = saveWorkspace(nextWorkspace)
+    setPersistenceMessage(
+      result.success
+        ? 'Workspace changes are saved in this browser.'
+        : getStorageFailureMessage(result.reason),
+    )
+  }
+
+  function handleBriefChange(section: ProjectBriefSection, value: string) {
+    updateWorkspace((current) => {
+      if (current.analysis === null) {
+        return current
+      }
+
+      return {
+        ...current,
+        brief: { ...current.brief, [section]: value },
+      }
+    })
+  }
+
+  function handleResolutionChange(decisionId: DecisionId, isResolved: boolean) {
+    updateWorkspace((current) => {
+      if (current.analysis === null) {
+        return current
+      }
+
+      const resolutionStatus = isResolved ? 'resolved' : 'unresolved'
+      return {
+        ...current,
+        decisions: current.decisions.map((decision): ProjectDecision =>
+          decision.id === decisionId
+            ? { ...decision, resolutionStatus }
+            : decision,
+        ),
+      }
+    })
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -33,24 +100,60 @@ export function ClientRequestForm() {
       return
     }
 
+    const requestNumber = ++analysisRequestNumber.current
+    const submittedRequest = workspaceRef.current.requestInput
     setIsLoading(true)
     try {
-      const response = await analyseRequest(request)
+      const response = await analyseRequest(submittedRequest)
+      if (requestNumber !== analysisRequestNumber.current) {
+        return
+      }
       if (!response.success) {
         throw new Error('The analysis API could not complete the request. Please try again.')
       }
 
-      setAnalysis(response)
+      updateWorkspace((current) => ({
+        requestInput: current.requestInput,
+        analysis: response,
+        brief: generateInitialProjectBrief(response),
+        decisions: generateDecisionChecklist(response),
+      }))
       setAnalysisVersion((version) => version + 1)
     } catch (error) {
+      if (requestNumber !== analysisRequestNumber.current) {
+        return
+      }
       setApiError(
         error instanceof Error
           ? error.message
           : 'An unexpected error occurred while analysing the request.',
       )
     } finally {
-      setIsLoading(false)
+      if (requestNumber === analysisRequestNumber.current) {
+        setIsLoading(false)
+      }
     }
+  }
+
+  function handleConfirmClear() {
+    const result = clearSavedWorkspace()
+    if (!result.success) {
+      setPersistenceMessage(getStorageFailureMessage(result.reason, 'clear'))
+      setIsConfirmingClear(false)
+      return
+    }
+
+    analysisRequestNumber.current += 1
+    const emptyWorkspace = createEmptyWorkspace()
+    workspaceRef.current = emptyWorkspace
+    setWorkspace(emptyWorkspace)
+    setHasBlurred(false)
+    setHasSubmitted(false)
+    setApiError('')
+    setIsLoading(false)
+    setAnalysisVersion((version) => version + 1)
+    setIsConfirmingClear(false)
+    setPersistenceMessage('Saved workspace cleared from this browser.')
   }
 
   return (
@@ -86,15 +189,18 @@ export function ClientRequestForm() {
             name="clientRequest"
             onBlur={() => setHasBlurred(true)}
             onChange={(event) => {
-              setRequest(event.target.value)
+              updateWorkspace((current) => ({
+                ...current,
+                requestInput: event.currentTarget.value,
+              }))
               setApiError('')
             }}
             placeholder="Paste your client's original project request here..."
-            value={request}
+            value={workspace.requestInput}
           />
 
           <div className="mt-3" id="request-count">
-            <CharacterCount count={request.length} minimum={MIN_REQUEST_LENGTH} />
+            <CharacterCount count={workspace.requestInput.length} minimum={MIN_REQUEST_LENGTH} />
           </div>
 
           <div aria-live="polite" className="min-h-6 pt-1.5" id="request-error">
@@ -146,9 +252,88 @@ export function ClientRequestForm() {
         </form>
       </div>
 
-      {analysis && (
-        <ReviewWorkspace key={analysisVersion} response={analysis} />
+      {workspace.analysis !== null && (
+        <ReviewWorkspace
+          key={analysisVersion}
+          brief={workspace.brief}
+          decisions={workspace.decisions}
+          onBriefChange={handleBriefChange}
+          onResolutionChange={handleResolutionChange}
+          response={workspace.analysis}
+        />
       )}
+
+      <section
+        aria-label="Saved workspace controls"
+        className="mx-auto mt-6 flex w-full max-w-3xl flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-5"
+      >
+        <p aria-live="polite" className="text-xs leading-5 text-slate-600" role="status">
+          {persistenceMessage}
+        </p>
+        {isConfirmingClear ? (
+          <div
+            aria-labelledby="clear-workspace-confirmation"
+            className="min-w-0 rounded-lg bg-slate-50 p-3 sm:max-w-sm"
+            role="group"
+          >
+            <p className="text-sm leading-5 text-slate-700" id="clear-workspace-confirmation">
+              Clear the saved request, analysis, brief and checklist from this browser?
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                onClick={() => setIsConfirmingClear(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="min-h-9 rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                onClick={handleConfirmClear}
+                type="button"
+              >
+                Confirm clear
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="min-h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            onClick={() => setIsConfirmingClear(true)}
+            type="button"
+          >
+            Clear saved workspace
+          </button>
+        )}
+      </section>
     </>
   )
+}
+
+function getInitialPersistenceMessage(result: WorkspaceReadResult): string {
+  switch (result.status) {
+    case 'restored':
+      return 'Workspace restored from this browser. It is not synced across devices.'
+    case 'missing':
+      return 'Workspace changes are saved automatically in this browser.'
+    case 'invalid':
+      return 'Saved workspace data is invalid and was not restored. A change will replace it.'
+    case 'unsupported':
+      return 'Saved workspace version is unsupported and was not restored. A change will replace it.'
+    case 'unavailable':
+      return getStorageFailureMessage('unavailable')
+  }
+}
+
+function getStorageFailureMessage(
+  reason: 'unavailable' | 'operation-failed',
+  operation: 'save' | 'clear' = 'save',
+): string {
+  if (reason === 'unavailable') {
+    return 'Browser storage is unavailable. Workspace changes cannot be saved or cleared.'
+  }
+
+  return operation === 'clear'
+    ? 'Could not clear the saved workspace. Your current workspace was kept.'
+    : 'Could not save the workspace. Changes remain until this page is closed.'
 }

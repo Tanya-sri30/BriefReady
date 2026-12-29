@@ -1,4 +1,6 @@
 import type { ClientClarificationQuestion } from '../types/clientQuestions'
+import { formatClientQuestionsForCopy } from '../services/copyFormatting'
+import { CopyTextButton } from './CopyTextButton'
 
 type ClientQuestionsProps = {
   questions: ClientClarificationQuestion[]
@@ -11,18 +13,29 @@ export function ClientQuestions({ questions }: ClientQuestionsProps) {
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/60 sm:p-8"
     >
       <header className="mb-5 border-b border-slate-100 pb-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
-          Client follow-up
-        </p>
-        <h2
-          className="mt-2 text-2xl font-semibold tracking-tight text-slate-950"
-          id="client-questions-title"
-        >
-          Client clarification questions
-        </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          These prioritised questions address the project decisions still marked To be confirmed.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+              Client follow-up
+            </p>
+            <h2
+              className="mt-2 text-2xl font-semibold tracking-tight text-slate-950"
+              id="client-questions-title"
+            >
+              Client clarification questions
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+              These prioritised questions address the project decisions still marked To be confirmed.
+            </p>
+          </div>
+          {questions.length > 0 && (
+            <CopyTextButton
+              id="copy-client-questions"
+              label="Copy questions"
+              text={formatClientQuestionsForCopy(questions)}
+            />
+          )}
+        </div>
       </header>
 
       {questions.length > 0 ? (

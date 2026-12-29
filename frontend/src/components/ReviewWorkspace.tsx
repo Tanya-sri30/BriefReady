@@ -1,42 +1,29 @@
-import { useState } from 'react'
 import { generateClientQuestions } from '../services/clientQuestions'
-import { generateDecisionChecklist } from '../services/decisionChecklist'
-import { generateInitialProjectBrief } from '../services/projectBrief'
 import type { DecisionId, ProjectDecision } from '../types/decisionChecklist'
 import type { AnalysisResponse } from '../types/analysis'
 import type { ProjectBrief, ProjectBriefSection } from '../types/projectBrief'
-import { ClientQuestions } from './ClientQuestions'
-import { DecisionChecklist } from './DecisionChecklist'
 import { AnalysisSummary } from './AnalysisSummary'
 import { AnalysisResults } from './AnalysisResults'
+import { ClientQuestions } from './ClientQuestions'
+import { DecisionChecklist } from './DecisionChecklist'
 import { EditableBrief } from './EditableBrief'
 
 type ReviewWorkspaceProps = {
   response: AnalysisResponse
+  brief: ProjectBrief
+  decisions: ProjectDecision[]
+  onBriefChange: (section: ProjectBriefSection, value: string) => void
+  onResolutionChange: (decisionId: DecisionId, isResolved: boolean) => void
 }
 
-export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
-  const [brief, setBrief] = useState(() => generateInitialProjectBrief(response))
-  const [decisions, setDecisions] = useState(() => generateDecisionChecklist(response))
+export function ReviewWorkspace({
+  response,
+  brief,
+  decisions,
+  onBriefChange,
+  onResolutionChange,
+}: ReviewWorkspaceProps) {
   const questions = generateClientQuestions(decisions, response)
-
-  function handleBriefChange(section: ProjectBriefSection, value: string) {
-    setBrief((currentBrief): ProjectBrief => ({
-      ...currentBrief,
-      [section]: value,
-    }))
-  }
-
-  function handleResolutionChange(decisionId: DecisionId, isResolved: boolean) {
-    const resolutionStatus = isResolved ? 'resolved' : 'unresolved'
-    setDecisions((currentDecisions): ProjectDecision[] =>
-      currentDecisions.map((decision) =>
-        decision.id === decisionId
-          ? { ...decision, resolutionStatus }
-          : decision,
-      ),
-    )
-  }
 
   return (
     <section aria-label="Review workspace" className="mt-8 space-y-6">
@@ -75,11 +62,11 @@ export function ReviewWorkspace({ response }: ReviewWorkspaceProps) {
         <AnalysisResults response={response} />
       </div>
 
-      <EditableBrief brief={brief} onChange={handleBriefChange} />
+      <EditableBrief brief={brief} onChange={onBriefChange} />
 
       <DecisionChecklist
         decisions={decisions}
-        onResolutionChange={handleResolutionChange}
+        onResolutionChange={onResolutionChange}
       />
 
       <ClientQuestions questions={questions} />

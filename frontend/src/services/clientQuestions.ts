@@ -1,13 +1,14 @@
 import type { AnalysisCategory, AnalysisResponse, AnalysisStatus } from '../types/analysis'
-import type { ClientClarificationQuestion } from '../types/clientQuestions'
+import {
+  MAX_CLIENT_QUESTIONS,
+  type ClientClarificationQuestion,
+} from '../types/clientQuestions.ts'
 import type { DecisionId, ProjectDecision } from '../types/decisionChecklist'
 import {
   extractBudgetAmountMentions,
   extractDeliveryDateMentions,
   normalizeCalendarDate,
 } from './decisionChecklist.ts'
-
-const MAX_QUESTIONS = 5
 
 const questionPriority: Record<DecisionId, number> = {
   'pages-and-screens': 1,
@@ -65,7 +66,7 @@ export function generateClientQuestions(
 
     seenQuestionTexts.add(key)
     questions.push(candidate.question)
-    if (questions.length === MAX_QUESTIONS) {
+    if (questions.length === MAX_CLIENT_QUESTIONS) {
       break
     }
   }

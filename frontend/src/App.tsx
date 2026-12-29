@@ -24,7 +24,9 @@ function App() {
           <ClientRequestForm />
 
           <p className="mt-6 text-center text-xs leading-5 text-slate-500">
-            Requests are analysed by the BriefReady API. Results are not saved between visits.
+            Analysis requests are sent to the configured BriefReady API. Your request,
+            analysis, brief and checklist are saved only in this browser when storage is
+            available, are not synced across devices, and can be removed with Clear saved workspace.
           </p>
         </section>
       </main>

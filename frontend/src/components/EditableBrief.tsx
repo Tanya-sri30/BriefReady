@@ -1,5 +1,7 @@
 import type { ProjectBrief, ProjectBriefSection } from '../types/projectBrief'
 import { projectBriefSections } from '../types/projectBrief'
+import { formatProjectBriefForCopy } from '../services/copyFormatting'
+import { CopyTextButton } from './CopyTextButton'
 
 type EditableBriefProps = {
   brief: ProjectBrief
@@ -13,18 +15,27 @@ export function EditableBrief({ brief, onChange }: EditableBriefProps) {
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/60 sm:p-8"
     >
       <header className="mb-6 border-b border-slate-100 pb-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
-          Project brief
-        </p>
-        <h2
-          className="mt-2 text-2xl font-semibold tracking-tight text-slate-950"
-          id="editable-brief-title"
-        >
-          Editable project brief
-        </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-          Refine the confirmed details below. Items that still need a decision are marked To be confirmed.
-        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+              Project brief
+            </p>
+            <h2
+              className="mt-2 text-2xl font-semibold tracking-tight text-slate-950"
+              id="editable-brief-title"
+            >
+              Editable project brief
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+              Refine the confirmed details below. Items that still need a decision are marked To be confirmed.
+            </p>
+          </div>
+          <CopyTextButton
+            id="copy-project-brief"
+            label="Copy brief"
+            text={formatProjectBriefForCopy(brief)}
+          />
+        </div>
       </header>
 
       <div className="grid min-w-0 gap-5 sm:grid-cols-2">
