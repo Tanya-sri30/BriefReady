@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { generateClientQuestions } from '../src/services/clientQuestions.ts'
 import { generateDecisionChecklist } from '../src/services/decisionChecklist.ts'
+import { generateInitialProjectBrief } from '../src/services/projectBrief.ts'
 
 function createResponse(originalRequest, analysisPoints = []) {
   return {
@@ -108,6 +109,7 @@ test('delivery decisions ignore unrelated dates and retain conflicting delivery 
     [
       createPoint('Dates', 'Confirmed', 'Date or timeframe: 15 March 2027', firstDelivery, 'first-date'),
       createPoint('Dates', 'Confirmed', 'Date or timeframe: 20 March 2027', secondDelivery, 'second-date'),
+      createPoint('Dates', 'Missing', 'Set a delivery deadline.'),
     ],
   )
   const conflictDecisions = generateDecisionChecklist(conflictResponse)
@@ -120,6 +122,10 @@ test('delivery decisions ignore unrelated dates and retain conflicting delivery 
   )
   assert.ok(deadlineQuestion?.text.includes('15 March 2027'))
   assert.ok(deadlineQuestion?.text.includes('20 March 2027'))
+  assert.ok(
+    generateInitialProjectBrief(conflictResponse).Dates
+      .includes('To be confirmed: Set a delivery deadline.'),
+  )
 })
 
 test('individual findings and optional dashboard findings do not resolve complete scope', () => {
@@ -155,4 +161,63 @@ test('separate unresolved milestone dates remain eligible beside a confirmed del
   assert.equal(findDecision(decisions, 'deadline-milestones').resolutionStatus, 'unresolved')
   assert.ok(!questions.some((question) => question.decisionId === 'delivery-deadline'))
   assert.ok(questions.some((question) => question.decisionId === 'deadline-milestones'))
+})
+
+test('pending source evidence stays unresolved in the brief and is not described as confirmed', () => {
+  const pendingEvidence =
+    'The required pages, admin panel, budget and final acceptance criteria are yet to be decided.'
+  const tentativeResponsibility = 'The client may provide product images.'
+  const deliverySentence = 'The website must be delivered by 30 January 2027.'
+  const response = createResponse(
+    `The website requires user login. ${deliverySentence} ${pendingEvidence} ${tentativeResponsibility}`,
+    [
+      createPoint('Features', 'Confirmed', 'Login feature', 'The website requires user login.', 'login'),
+      createPoint('Features', 'Confirmed', 'Admin panel feature', pendingEvidence, 'admin-panel'),
+      createPoint('Dates', 'Confirmed', 'Date or timeframe: 30 January 2027', deliverySentence, 'delivery-date'),
+      createPoint('Dates', 'Missing', 'Set a delivery deadline.'),
+      createPoint(
+        'Responsibilities',
+        'Confirmed',
+        'client — will provide product images',
+        tentativeResponsibility,
+        'tentative-images',
+      ),
+    ],
+  )
+  const originalResponse = structuredClone(response)
+  const decisions = generateDecisionChecklist(response)
+  const brief = generateInitialProjectBrief(response)
+  const questions = generateClientQuestions(decisions, response)
+  const featureDecision = findDecision(decisions, 'feature-scope')
+
+  assert.equal(brief.Dates, 'Date or timeframe: 30 January 2027')
+  assert.ok(brief.Features.includes('To be confirmed: Admin panel feature'))
+  assert.equal(findDecision(decisions, 'delivery-deadline').resolutionStatus, 'resolved')
+  assert.equal(findDecision(decisions, 'definition-of-done').resolutionStatus, 'unresolved')
+  assert.ok(!featureDecision.supportingEvidence.some(
+    (evidence) => evidence.findingId === 'admin-panel',
+  ))
+  assert.ok(!questions.find((question) => question.decisionId === 'feature-scope')
+    ?.text.includes('admin panel'))
+  assert.equal(
+    questions.find((question) => question.decisionId === 'content-requirements')?.text,
+    'What content and assets are needed, and who will provide them?',
+  )
+  assert.equal(
+    response.analysisPoints.find((point) => point.id === 'admin-panel').status,
+    'Confirmed',
+  )
+  assert.deepEqual(response, originalResponse)
+})
+
+test('acceptance criteria that still need confirmation remain unresolved', () => {
+  const response = createResponse(
+    'The acceptance criteria still need to be confirmed.',
+  )
+  const decisions = generateDecisionChecklist(response)
+
+  assert.equal(
+    findDecision(decisions, 'definition-of-done').initialResolutionStatus,
+    'unresolved',
+  )
 })

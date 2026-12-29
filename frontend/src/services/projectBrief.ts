@@ -1,7 +1,11 @@
 import type { AnalysisCategory, AnalysisResponse } from '../types/analysis'
 import type { ProjectBrief, ProjectBriefSection } from '../types/projectBrief'
+import { containsAmbiguousLanguage, generateDecisionChecklist } from './decisionChecklist.ts'
 
 type AnalysisBriefSection = Exclude<ProjectBriefSection, 'Goal'>
+
+const redundantDeadlineFindingPattern =
+  /^(?:set|specify|confirm)\s+(?:(?:a|the)\s+)?(?:project\s+)?delivery\s+deadline\.?$/i
 
 const briefSectionByCategory: Record<AnalysisCategory, AnalysisBriefSection> = {
   Deliverables: 'Deliverables',
@@ -28,15 +32,31 @@ export function generateInitialProjectBrief(response: AnalysisResponse): Project
     Dates: [],
     Responsibilities: [],
   }
+  const deliveryDeadlineResolved = generateDecisionChecklist(response)
+    .find((decision) => decision.id === 'delivery-deadline')
+    ?.initialResolutionStatus === 'resolved'
 
   for (const point of response.analysisPoints) {
     const description = point.description.trim()
     if (!description) {
       continue
     }
+    if (
+      deliveryDeadlineResolved
+      && point.category === 'Dates'
+      && point.status === 'Missing'
+      && redundantDeadlineFindingPattern.test(description)
+    ) {
+      continue
+    }
 
     const section = briefSectionByCategory[point.category]
-    const target = point.status === 'Confirmed' ? confirmed[section] : unresolved[section]
+    const ambiguousConfirmedEvidence = point.status === 'Confirmed'
+      && point.evidenceQuote !== null
+      && containsAmbiguousLanguage(point.evidenceQuote)
+    const target = point.status === 'Confirmed' && !ambiguousConfirmedEvidence
+      ? confirmed[section]
+      : unresolved[section]
     const normalizedDescription = description.toLowerCase()
     if (!target.some((item) => item.toLowerCase() === normalizedDescription)) {
       target.push(description)

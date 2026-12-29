@@ -83,10 +83,14 @@ const completeCalendarDateGlobalPattern = new RegExp(
 )
 
 const ambiguousLanguagePattern =
-  /\b(?:maybe|might|may|could|possibly|perhaps|consider|optional|if possible|not sure|unsure|tbd|to be determined|tentative|subject to approval)\b|\?/i
+  /\b(?:maybe|might|may|could|possibly|perhaps|consider|optional|if possible|not sure|unsure|tbd|to be determined|to be confirmed|yet to be decided|not yet decided|(?:still\s+)?need(?:s)?\s+(?:to\s+be\s+)?(?:confirmed|decided|determined|defined|agreed|approved|confirmation)|not\s+yet\s+(?:confirmed|decided|determined|defined|agreed|approved)|tentative|subject to approval)\b|\?/i
 
 const definitionOfDonePattern =
   /\b(?:acceptance criteria|success criteria|definition of done)\s*(?:(?:are|is|include|includes)\s*)?(?::\s*)?\S.{3,}|\b(?:considered complete|done)\s+(?:when|once|if)\s+\S.{3,}/i
+
+export function containsAmbiguousLanguage(text: string): boolean {
+  return ambiguousLanguagePattern.test(text)
+}
 
 export function generateDecisionChecklist(response: AnalysisResponse): ProjectDecision[] {
   const sentences = splitSentences(response.originalRequest)
@@ -353,6 +357,9 @@ function getSupportingEvidence(
         return point.category === 'Deliverables' && point.status !== 'Missing'
       case 'feature-scope':
         return point.category === 'Features'
+          && !(point.status === 'Confirmed'
+            && point.evidenceQuote !== null
+            && containsAmbiguousLanguage(point.evidenceQuote))
       case 'content-requirements':
         return point.category === 'Responsibilities'
           || /\b(?:content|copy|text|assets?|images?)\b/i.test(point.description)

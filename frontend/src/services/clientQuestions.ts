@@ -8,6 +8,7 @@ import {
   extractBudgetAmountMentions,
   extractDeliveryDateMentions,
   normalizeCalendarDate,
+  containsAmbiguousLanguage,
 } from './decisionChecklist.ts'
 
 const questionPriority: Record<DecisionId, number> = {
@@ -155,6 +156,8 @@ function createContentQuestion(response: AnalysisResponse): string {
   const confirmedResponsibilities = response.analysisPoints.filter((point) =>
     point.category === 'Responsibilities'
     && point.status === 'Confirmed'
+    && (point.evidenceQuote === null
+      || !containsAmbiguousLanguage(point.evidenceQuote))
     && /\b(?:content|copy|text|assets?|images?)\b/i.test(
       `${point.description} ${point.evidenceQuote ?? ''}`,
     ),
@@ -238,6 +241,13 @@ function getFindingLabels(
   const labels = new Set<string>()
   for (const point of response.analysisPoints) {
     if (point.category !== category || point.status !== status) {
+      continue
+    }
+    if (
+      status === 'Confirmed'
+      && point.evidenceQuote !== null
+      && containsAmbiguousLanguage(point.evidenceQuote)
+    ) {
       continue
     }
 
