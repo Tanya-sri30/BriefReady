@@ -5,7 +5,6 @@ import type {
   AnalysisStatus,
 } from '../types/analysis'
 import { AnalysisCategory } from './AnalysisCategory'
-import { AnalysisSummary } from './AnalysisSummary'
 
 type AnalysisResultsProps = {
   response: AnalysisResponse
@@ -29,17 +28,17 @@ export function AnalysisResults({ response }: AnalysisResultsProps) {
   return (
     <section
       aria-labelledby="analysis-results-title"
-      className="mt-8 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/60 sm:p-8"
+      className="min-w-0 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/60 sm:p-6"
     >
       <header className="border-b border-slate-100 pb-5">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
           Client request analysis
         </p>
         <h2
-          className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl"
+          className="mt-2 text-xl font-semibold tracking-tight text-slate-950"
           id="analysis-results-title"
         >
-          Request Analysis Results
+          Analysis findings
         </h2>
         {response.summary && (
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
@@ -47,23 +46,6 @@ export function AnalysisResults({ response }: AnalysisResultsProps) {
           </p>
         )}
       </header>
-
-      <details className="group rounded-xl border border-slate-200 bg-slate-50">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl px-4 py-3.5 text-sm font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 [&::-webkit-details-marker]:hidden">
-          Original request
-          <span
-            aria-hidden="true"
-            className="text-slate-400 transition-transform group-open:rotate-180"
-          >
-            ▼
-          </span>
-        </summary>
-        <p className="whitespace-pre-wrap break-words border-t border-slate-200 px-4 py-4 text-sm leading-6 text-slate-600">
-          {response.originalRequest}
-        </p>
-      </details>
-
-      <AnalysisSummary analysisPoints={response.analysisPoints} />
 
       <div>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

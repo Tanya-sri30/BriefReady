@@ -6,8 +6,8 @@ function App() {
     <div className="min-h-screen bg-slate-50">
       <PageHeader />
 
-      <main className="mx-auto max-w-5xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8">
-        <section className="mx-auto max-w-3xl">
+      <main className="mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8">
+        <section className="mx-auto max-w-7xl">
           <div className="mb-8 text-center sm:mb-10">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm">
               <span className="size-1.5 rounded-full bg-indigo-500" aria-hidden="true" />
@@ -24,7 +24,9 @@ function App() {
           <ClientRequestForm />
 
           <p className="mt-6 text-center text-xs leading-5 text-slate-500">
-            Your request stays in this browser. Analysis is not connected yet.
+            Analysis requests are sent to the configured BriefReady API. Your request,
+            analysis, brief and checklist are saved only in this browser when storage is
+            available, are not synced across devices, and can be removed with Clear saved workspace.
           </p>
         </section>
       </main>
